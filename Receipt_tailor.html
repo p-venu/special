@@ -1,0 +1,711 @@
+<!--  python -m http.server 5500  -->                 
+<!--  http://localhost:5500/index%20(1).html  -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bujjamma Ladies & Bridal Tailors – Payment Receipts</title>
+  <style>
+    :root {
+      --wine: #6b1e3a;
+      --wine-dark: #4a1228;
+      --gold: #c9a227;
+      --cream: #fdf8f0;
+      --text: #2c1810;
+      --muted: #6b5b55;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Georgia, serif;
+      background: linear-gradient(135deg, #f5e6e0 0%, #e8d5c4 100%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.4;
+    }
+    .app { display: flex; min-height: 100vh; }
+
+    .form-panel {
+      width: 380px; min-width: 320px; background: #fff;
+      border-right: 3px solid var(--wine);
+      padding: 18px 16px 24px; overflow-y: auto; max-height: 100vh;
+      box-shadow: 4px 0 20px rgba(107,30,58,0.12);
+    }
+    .form-header { text-align: center; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 2px solid var(--gold); }
+    .form-header h1 { font-size: 15px; color: var(--wine); letter-spacing: 0.5px; font-weight: 700; line-height: 1.3; }
+    .form-header .tagline { font-size: 10px; color: var(--gold); letter-spacing: 1.5px; margin-top: 3px; font-weight: 600; }
+
+    .nav-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 14px; background: var(--cream); padding: 8px 10px;
+      border-radius: 8px; border: 1px solid #e8d5c4;
+    }
+    .nav-bar button {
+      background: var(--wine); color: #fff; border: none; padding: 7px 14px;
+      border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;
+    }
+    .nav-bar button:hover:not(:disabled) { background: var(--wine-dark); }
+    .nav-bar button:disabled { background: #bbb; cursor: not-allowed; }
+    .receipt-indicator { font-size: 13px; font-weight: 700; color: var(--wine); white-space: nowrap; }
+
+    .receipt-tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+    .receipt-tabs button {
+      flex: 1; min-width: 70px; padding: 6px 4px; font-size: 11px;
+      border: 2px solid var(--wine); background: #fff; color: var(--wine);
+      border-radius: 6px; cursor: pointer; font-weight: 600;
+    }
+    .receipt-tabs button.active { background: var(--wine); color: #fff; }
+    .receipt-tabs button.filled { border-color: var(--gold); background: #fff9e6; }
+    .receipt-tabs button.active.filled { background: var(--wine); color: #fff; border-color: var(--wine); }
+
+    .form-group { margin-bottom: 11px; }
+    .form-group label { display: block; font-size: 11px; font-weight: 600; color: var(--wine-dark); margin-bottom: 3px; }
+    .form-group label .req { color: #c0392b; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%; padding: 8px 10px; border: 1.5px solid #d4b8a8;
+      border-radius: 6px; font-size: 13px; font-family: inherit; background: #fff;
+    }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+      outline: none; border-color: var(--wine); box-shadow: 0 0 0 2px rgba(107,30,58,0.15);
+    }
+    .form-group textarea { resize: vertical; min-height: 52px; }
+    .amount-words-preview { font-size: 11px; color: var(--muted); font-style: italic; margin-top: 3px; min-height: 16px; }
+
+    .conditional-fields { display: none; }
+    .conditional-fields.show { display: block; }
+
+    .action-buttons { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 2px solid var(--gold); }
+    .btn { padding: 10px 14px; border: none; border-radius: 7px; font-size: 13px; font-weight: 700; cursor: pointer; letter-spacing: 0.3px; }
+    .btn-primary { background: linear-gradient(135deg, var(--wine), var(--wine-dark)); color: #fff; }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-gold { background: linear-gradient(135deg, var(--gold), #b8921f); color: #2c1810; }
+    .btn-gold:hover { filter: brightness(1.08); }
+    .btn-outline { background: #fff; border: 2px solid var(--wine); color: var(--wine); }
+    .btn-outline:hover { background: var(--cream); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status-msg { font-size: 11px; text-align: center; margin-top: 8px; min-height: 18px; color: var(--wine); font-weight: 600; }
+
+    .preview-panel {
+      flex: 1; padding: 16px; overflow: auto;
+      display: flex; flex-direction: column; align-items: center; background: #e8d5c4;
+    }
+    .preview-title { font-size: 13px; font-weight: 700; color: var(--wine); margin-bottom: 10px; letter-spacing: 1px; text-transform: uppercase; }
+
+    .a4-sheet {
+      width: 210mm; height: 297mm; background: #fff;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+      display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+      gap: 0; padding: 6mm; flex-shrink: 0;
+    }
+
+    .receipt {
+      border: 1.5px solid var(--wine); position: relative; overflow: hidden;
+      background: #fff; display: flex; flex-direction: column;
+      padding: 4.5mm 5mm 3.5mm; margin: 1.5mm; page-break-inside: avoid;
+    }
+    .receipt-watermark {
+      position: absolute; top: 50%; left: 50%; width: 72%; height: 72%;
+      transform: translate(-50%,-50%) rotate(-28deg);
+      background-image: url('https://raw.githubusercontent.com/p-venu/image_links/33ed5b348bb206b654389e97621e334a5b1c397e/water_mark.jpeg');
+      background-size: contain; background-repeat: no-repeat; background-position: center;
+      opacity: 0.13; filter: blur(0.6px); pointer-events: none; z-index: 0;
+    }
+
+
+    .receipt-content { position: relative; z-index: 1; display: flex; flex-direction: column; height: 100%; font-size: 10px; }
+    .r-header { text-align: center; border-bottom: 1.2px solid var(--gold); padding-bottom: 2.5mm; margin-bottom: 2.2mm; }
+    .r-shop-name { font-size: 12.94px; font-weight: 800; color: var(--wine); letter-spacing: 0.4px; line-height: 1.25; }
+    .r-tagline { font-size: 8.24px; color: var(--gold); letter-spacing: 1.2px; font-weight: 600; margin-top: 1px; }
+    .r-title { font-size: 11.18px; font-weight: 700; color: var(--wine-dark); letter-spacing: 1.5px; margin-top: 2.5mm; text-transform: uppercase; }
+    .r-body { flex: 1; }
+    .r-row { display: flex; margin-bottom: 1.4mm; align-items: baseline; }
+    .r-label { font-weight: 600; color: var(--muted); min-width: 78px; flex-shrink: 0; font-size: 9.41px; }
+    .r-value { font-weight: 600; color: var(--text); word-break: break-word; }
+    .r-value.name { font-size: 11.76px; color: var(--wine); font-weight: 700; }
+    .r-amount-block {
+      background: linear-gradient(90deg, #fdf0e8, #fff9f0); border: 1px solid var(--gold);
+      border-radius: 3px; padding: 2mm 2.5mm; margin: 1.8mm 0 2mm; text-align: center;
+    }
+    .r-amount-num { font-size: 16.47px; font-weight: 800; color: var(--wine); letter-spacing: 0.5px; }
+    .r-amount-words { font-size: 8.82px; color: var(--muted); font-style: italic; margin-top: 1px; line-height: 1.3; }
+    .r-sig-area { margin-top: auto; padding-top: 2mm; border-top: 1px solid #e0d0c0; }
+    .r-sig-line { text-align: right; margin-bottom: 1mm; }
+    .r-sig-space { display: inline-block; width: 55mm; border-bottom: 1px solid var(--text); height: 7mm; margin-bottom: 1px; }
+    .r-sig-label { font-size: 8.24px; color: var(--muted); text-align: right; }
+    .r-auth { text-align: center; font-size: 8.82px; font-weight: 700; color: var(--wine); margin-top: 1.5mm; letter-spacing: 0.3px; }
+    .r-warning { text-align: center; font-size: 7.65px; color: #8b0000; font-weight: 600; margin-top: 1.2mm; }
+    .r-thanks { text-align: center; font-size: 8.82px; color: var(--gold); font-weight: 600; margin-top: 1mm; font-style: italic; }
+    .r-optional { display: none; }
+    .r-optional.show { display: flex; }
+
+    @media print {
+      body * { visibility: hidden; }
+      .a4-sheet, .a4-sheet * { visibility: visible; }
+      .a4-sheet {
+        position: absolute; left: 0; top: 0; width: 210mm; height: 297mm;
+        margin: 0; padding: 5mm; box-shadow: none; background: #fff;
+      }
+      .form-panel, .preview-title { display: none !important; }
+      @page { size: A4 portrait; margin: 0; }
+      html, body { width: 210mm; height: 297mm; margin: 0; padding: 0; background: #fff; }
+    }
+    @media (max-width: 1100px) {
+      .app { flex-direction: column; }
+      .form-panel { width: 100%; max-height: none; border-right: none; border-bottom: 3px solid var(--wine); }
+      .a4-sheet { transform: scale(0.85); transform-origin: top center; }
+    }
+    @media (max-width: 700px) { .a4-sheet { transform: scale(0.55); } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="form-panel">
+      <div class="form-header">
+        <h1>BUJJAMMA LADIES &amp; BRIDAL TAILORS</h1>
+        <div class="tagline">DESIGN • STITCHING • BRIDAL WEAR</div>
+      </div>
+
+      <div class="nav-bar">
+        <button type="button" id="btnPrev">◀ Previous</button>
+        <span class="receipt-indicator" id="receiptIndicator">Receipt 1 of 4</span>
+        <button type="button" id="btnNext">Next ▶</button>
+      </div>
+
+      <div class="receipt-tabs" id="receiptTabs">
+        <button type="button" class="active" data-idx="0">Receipt 1</button>
+        <button type="button" data-idx="1">Receipt 2</button>
+        <button type="button" data-idx="2">Receipt 3</button>
+        <button type="button" data-idx="3">Receipt 4</button>
+      </div>
+
+      <form id="receiptForm" onsubmit="return false;">
+        <div class="form-group">
+          <label>Date <span class="req">*</span></label>
+          <input type="date" id="date" />
+        </div>
+        <div class="form-group">
+          <label>Received from (Customer Name) <span class="req">*</span></label>
+          <input type="text" id="customerName" placeholder="Customer full name" />
+        </div>
+        <div class="form-group">
+          <label>Mobile Number <span class="req">*</span></label>
+          <input type="tel" id="mobile" placeholder="10-digit mobile number" maxlength="15" />
+        </div>
+        <div class="form-group">
+          <label>Address <span class="req">*</span></label>
+          <textarea id="address" placeholder="Customer address"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Amount Received (₹) <span class="req">*</span></label>
+          <input type="number" id="amount" min="0" step="0.01" placeholder="0.00" />
+          <div class="amount-words-preview" id="amountWordsPreview"></div>
+        </div>
+        <div class="form-group">
+          <label>Payment Method <span class="req">*</span></label>
+          <select id="paymentMethod">
+            <option value="Cash">Cash</option>
+            <option value="UPI">UPI</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Card">Card</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="conditional-fields" id="txnFields">
+          <div class="form-group">
+            <label>Transaction ID</label>
+            <input type="text" id="txnId" placeholder="Transaction / Reference ID" />
+          </div>
+          <div class="form-group">
+            <label>UTR Number</label>
+            <input type="text" id="utr" placeholder="UTR number" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Remarks <span style="font-weight:400;color:#888">(optional)</span></label>
+          <input type="text" id="remarks" placeholder="Any remarks" />
+        </div>
+      </form>
+
+      <div class="action-buttons">
+        <button type="button" class="btn btn-outline" id="btnPreview">Preview All Receipts</button>
+        <button type="button" class="btn btn-gold" id="btnDownload" disabled>Download Page (HTML)</button>
+        <button type="button" class="btn btn-primary" id="btnPrint" disabled>Print / Save as PDF</button>
+      </div>
+      <div class="status-msg" id="statusMsg"></div>
+    </div>
+
+    <div class="preview-panel">
+      <div class="preview-title">Live A4 Preview — 4 Receipts on One Sheet</div>
+      <div class="a4-sheet" id="a4Sheet">
+        <div class="receipt" id="receipt0">
+          <div class="receipt-watermark"></div>
+          <div class="receipt-content">
+            <div class="r-header">
+              <div class="r-shop-name">BUJJAMMA LADIES &amp; BRIDAL TAILORS</div>
+              <div class="r-tagline">DESIGN • STITCHING • BRIDAL WEAR</div>
+              <div class="r-title">Payment Receipt</div>
+            </div>
+            <div class="r-body">
+              <div class="r-row"><span class="r-label">Date:</span><span class="r-value" data-f="date">—</span></div>
+              <div class="r-row"><span class="r-label">Received from</span><span class="r-value name" data-f="name">—</span></div>
+              <div class="r-row"><span class="r-label">Mobile (last 3):</span><span class="r-value" data-f="mobile">—</span></div>
+              <div class="r-row"><span class="r-label">Address:</span><span class="r-value" data-f="address">—</span></div>
+              <div class="r-amount-block">
+                <div class="r-amount-num">₹ <span data-f="amount">0.00</span></div>
+                <div class="r-amount-words" data-f="amountWords">Zero Rupees Only</div>
+              </div>
+              <div class="r-row"><span class="r-label">Payment method:</span><span class="r-value" data-f="method">Cash</span></div>
+              <div class="r-row r-optional" data-opt="txn"><span class="r-label">Transaction ID:</span><span class="r-value" data-f="txnId"></span></div>
+              <div class="r-row r-optional" data-opt="utr"><span class="r-label">UTR:</span><span class="r-value" data-f="utr"></span></div>
+              <div class="r-row r-optional" data-opt="remarks"><span class="r-label">Remarks:</span><span class="r-value" data-f="remarks"></span></div>
+            </div>
+            <div class="r-sig-area">
+              <div class="r-sig-line"><span class="r-sig-space"></span></div>
+              <div class="r-sig-label">Authorised Signature</div>
+              <div class="r-auth">BUJJAMMA LADIES &amp; BRIDAL TAILORS</div>
+              <div class="r-warning">THIS RECEIPT IS NOT VALID WITHOUT A MANUAL SIGNATURE.</div>
+              <div class="r-thanks">Thank you for choosing us.</div>
+            </div>
+          </div>
+        </div>
+        <div class="receipt" id="receipt1">
+          <div class="receipt-watermark"></div>
+          <div class="receipt-content">
+            <div class="r-header">
+              <div class="r-shop-name">BUJJAMMA LADIES &amp; BRIDAL TAILORS</div>
+              <div class="r-tagline">DESIGN • STITCHING • BRIDAL WEAR</div>
+              <div class="r-title">Payment Receipt</div>
+            </div>
+            <div class="r-body">
+              <div class="r-row"><span class="r-label">Date:</span><span class="r-value" data-f="date">—</span></div>
+              <div class="r-row"><span class="r-label">Received from</span><span class="r-value name" data-f="name">—</span></div>
+              <div class="r-row"><span class="r-label">Mobile (last 3):</span><span class="r-value" data-f="mobile">—</span></div>
+              <div class="r-row"><span class="r-label">Address:</span><span class="r-value" data-f="address">—</span></div>
+              <div class="r-amount-block">
+                <div class="r-amount-num">₹ <span data-f="amount">0.00</span></div>
+                <div class="r-amount-words" data-f="amountWords">Zero Rupees Only</div>
+              </div>
+              <div class="r-row"><span class="r-label">Payment method:</span><span class="r-value" data-f="method">Cash</span></div>
+              <div class="r-row r-optional" data-opt="txn"><span class="r-label">Transaction ID:</span><span class="r-value" data-f="txnId"></span></div>
+              <div class="r-row r-optional" data-opt="utr"><span class="r-label">UTR:</span><span class="r-value" data-f="utr"></span></div>
+              <div class="r-row r-optional" data-opt="remarks"><span class="r-label">Remarks:</span><span class="r-value" data-f="remarks"></span></div>
+            </div>
+            <div class="r-sig-area">
+              <div class="r-sig-line"><span class="r-sig-space"></span></div>
+              <div class="r-sig-label">Authorised Signature</div>
+              <div class="r-auth">BUJJAMMA LADIES &amp; BRIDAL TAILORS</div>
+              <div class="r-warning">THIS RECEIPT IS NOT VALID WITHOUT A MANUAL SIGNATURE.</div>
+              <div class="r-thanks">Thank you for choosing us.</div>
+            </div>
+          </div>
+        </div>
+        <div class="receipt" id="receipt2">
+          <div class="receipt-watermark"></div>
+          <div class="receipt-content">
+            <div class="r-header">
+              <div class="r-shop-name">BUJJAMMA LADIES &amp; BRIDAL TAILORS</div>
+              <div class="r-tagline">DESIGN • STITCHING • BRIDAL WEAR</div>
+              <div class="r-title">Payment Receipt</div>
+            </div>
+            <div class="r-body">
+              <div class="r-row"><span class="r-label">Date:</span><span class="r-value" data-f="date">—</span></div>
+              <div class="r-row"><span class="r-label">Received from</span><span class="r-value name" data-f="name">—</span></div>
+              <div class="r-row"><span class="r-label">Mobile (last 3):</span><span class="r-value" data-f="mobile">—</span></div>
+              <div class="r-row"><span class="r-label">Address:</span><span class="r-value" data-f="address">—</span></div>
+              <div class="r-amount-block">
+                <div class="r-amount-num">₹ <span data-f="amount">0.00</span></div>
+                <div class="r-amount-words" data-f="amountWords">Zero Rupees Only</div>
+              </div>
+              <div class="r-row"><span class="r-label">Payment method:</span><span class="r-value" data-f="method">Cash</span></div>
+              <div class="r-row r-optional" data-opt="txn"><span class="r-label">Transaction ID:</span><span class="r-value" data-f="txnId"></span></div>
+              <div class="r-row r-optional" data-opt="utr"><span class="r-label">UTR:</span><span class="r-value" data-f="utr"></span></div>
+              <div class="r-row r-optional" data-opt="remarks"><span class="r-label">Remarks:</span><span class="r-value" data-f="remarks"></span></div>
+            </div>
+            <div class="r-sig-area">
+              <div class="r-sig-line"><span class="r-sig-space"></span></div>
+              <div class="r-sig-label">Authorised Signature</div>
+              <div class="r-auth">BUJJAMMA LADIES &amp; BRIDAL TAILORS</div>
+              <div class="r-warning">THIS RECEIPT IS NOT VALID WITHOUT A MANUAL SIGNATURE.</div>
+              <div class="r-thanks">Thank you for choosing us.</div>
+            </div>
+          </div>
+        </div>
+        <div class="receipt" id="receipt3">
+          <div class="receipt-watermark"></div>
+          <div class="receipt-content">
+            <div class="r-header">
+              <div class="r-shop-name">BUJJAMMA LADIES &amp; BRIDAL TAILORS</div>
+              <div class="r-tagline">DESIGN • STITCHING • BRIDAL WEAR</div>
+              <div class="r-title">Payment Receipt</div>
+            </div>
+            <div class="r-body">
+              <div class="r-row"><span class="r-label">Date:</span><span class="r-value" data-f="date">—</span></div>
+              <div class="r-row"><span class="r-label">Received from</span><span class="r-value name" data-f="name">—</span></div>
+              <div class="r-row"><span class="r-label">Mobile (last 3):</span><span class="r-value" data-f="mobile">—</span></div>
+              <div class="r-row"><span class="r-label">Address:</span><span class="r-value" data-f="address">—</span></div>
+              <div class="r-amount-block">
+                <div class="r-amount-num">₹ <span data-f="amount">0.00</span></div>
+                <div class="r-amount-words" data-f="amountWords">Zero Rupees Only</div>
+              </div>
+              <div class="r-row"><span class="r-label">Payment method:</span><span class="r-value" data-f="method">Cash</span></div>
+              <div class="r-row r-optional" data-opt="txn"><span class="r-label">Transaction ID:</span><span class="r-value" data-f="txnId"></span></div>
+              <div class="r-row r-optional" data-opt="utr"><span class="r-label">UTR:</span><span class="r-value" data-f="utr"></span></div>
+              <div class="r-row r-optional" data-opt="remarks"><span class="r-label">Remarks:</span><span class="r-value" data-f="remarks"></span></div>
+            </div>
+            <div class="r-sig-area">
+              <div class="r-sig-line"><span class="r-sig-space"></span></div>
+              <div class="r-sig-label">Authorised Signature</div>
+              <div class="r-auth">BUJJAMMA LADIES &amp; BRIDAL TAILORS</div>
+              <div class="r-warning">THIS RECEIPT IS NOT VALID WITHOUT A MANUAL SIGNATURE.</div>
+              <div class="r-thanks">Thank you for choosing us.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  function empty() {
+    return {
+      date: '', customerName: '', mobile: '', address: '',
+      amount: '', paymentMethod: 'Cash', txnId: '', utr: '', remarks: ''
+    };
+  }
+  var receipts = [empty(), empty(), empty(), empty()];
+  var currentIdx = 0;
+
+  function convertNumberToWords(n) {
+    if (n === 0) return 'Zero';
+    var ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+      'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    var tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    function two(num) {
+      if (num < 20) return ones[num];
+      return tens[Math.floor(num / 10)] + (num % 10 ? ' ' + ones[num % 10] : '');
+    }
+    function three(num) {
+      if (num === 0) return '';
+      if (num < 100) return two(num);
+      return ones[Math.floor(num / 100)] + ' Hundred' + (num % 100 ? ' and ' + two(num % 100) : '');
+    }
+    var result = '';
+    var crore = Math.floor(n / 10000000); n %= 10000000;
+    var lakh = Math.floor(n / 100000); n %= 100000;
+    var thousand = Math.floor(n / 1000); n %= 1000;
+    if (crore) result += three(crore) + ' Crore ';
+    if (lakh) result += three(lakh) + ' Lakh ';
+    if (thousand) result += three(thousand) + ' Thousand ';
+    if (n) result += three(n);
+    return result.trim();
+  }
+
+  function amountToWords(amount) {
+    if (amount === '' || amount === null || amount === undefined) return '';
+    var num = parseFloat(amount);
+    if (isNaN(num) || num < 0) return '';
+    var rupees = Math.floor(num);
+    var paise = Math.round((num - rupees) * 100);
+    var words = convertNumberToWords(rupees) + ' Rupee' + (rupees !== 1 ? 's' : '');
+    if (paise > 0) words += ' and ' + convertNumberToWords(paise) + ' Paise';
+    return words + ' Only';
+  }
+
+  function formatAmount(val) {
+    var n = parseFloat(val);
+    if (isNaN(n)) return '0.00';
+    return n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '—';
+    var p = iso.split('-');
+    if (p.length !== 3) return iso;
+    return p[2] + '/' + p[1] + '/' + p[0];
+  }
+
+  function lastThree(mobile) {
+    var d = (mobile || '').replace(/\D/g, '');
+    if (d.length < 3) return d || '—';
+    return d.slice(-3);
+  }
+
+  function $(id) { return document.getElementById(id); }
+
+  function setToday() {
+    var t = new Date();
+    var y = t.getFullYear();
+    var m = String(t.getMonth() + 1).padStart(2, '0');
+    var d = String(t.getDate()).padStart(2, '0');
+    $('date').value = y + '-' + m + '-' + d;
+  }
+
+  function toggleTxnFields() {
+    var method = $('paymentMethod').value;
+    var box = $('txnFields');
+    if (method === 'Cash') {
+      box.classList.remove('show');
+    } else {
+      box.classList.add('show');
+    }
+  }
+
+  function saveCurrent() {
+    var r = receipts[currentIdx];
+    r.date = $('date').value;
+    r.customerName = $('customerName').value.trim();
+    r.mobile = $('mobile').value.trim();
+    r.address = $('address').value.trim();
+    r.amount = $('amount').value;
+    r.paymentMethod = $('paymentMethod').value;
+    r.txnId = $('txnId').value.trim();
+    r.utr = $('utr').value.trim();
+    r.remarks = $('remarks').value.trim();
+  }
+
+  function loadForm(idx) {
+    var r = receipts[idx];
+    $('date').value = r.date || $('date').value;
+    $('customerName').value = r.customerName;
+    $('mobile').value = r.mobile;
+    $('address').value = r.address;
+    $('amount').value = r.amount;
+    $('paymentMethod').value = r.paymentMethod || 'Cash';
+    $('txnId').value = r.txnId;
+    $('utr').value = r.utr;
+    $('remarks').value = r.remarks;
+    toggleTxnFields();
+    updateAmountPreview();
+  }
+
+  function updateReceiptDOM(idx) {
+    var r = receipts[idx];
+    var el = $('receipt' + idx);
+    if (!el) return;
+
+    el.querySelector('[data-f="date"]').textContent = formatDate(r.date);
+    el.querySelector('[data-f="name"]').textContent = r.customerName || '—';
+    el.querySelector('[data-f="mobile"]').textContent = lastThree(r.mobile);
+    el.querySelector('[data-f="address"]').textContent = r.address || '—';
+    el.querySelector('[data-f="amount"]').textContent = formatAmount(r.amount || 0);
+    el.querySelector('[data-f="amountWords"]').textContent = amountToWords(r.amount || 0) || 'Zero Rupees Only';
+    el.querySelector('[data-f="method"]').textContent = r.paymentMethod || 'Cash';
+
+    var txnRow = el.querySelector('[data-opt="txn"]');
+    var txnVal = el.querySelector('[data-f="txnId"]');
+    if (r.paymentMethod !== 'Cash' && r.txnId) {
+      txnRow.classList.add('show');
+      txnVal.textContent = r.txnId;
+    } else {
+      txnRow.classList.remove('show');
+      txnVal.textContent = '';
+    }
+
+    var utrRow = el.querySelector('[data-opt="utr"]');
+    var utrVal = el.querySelector('[data-f="utr"]');
+    if (r.paymentMethod !== 'Cash' && r.utr) {
+      utrRow.classList.add('show');
+      utrVal.textContent = r.utr;
+    } else {
+      utrRow.classList.remove('show');
+      utrVal.textContent = '';
+    }
+
+    var remRow = el.querySelector('[data-opt="remarks"]');
+    var remVal = el.querySelector('[data-f="remarks"]');
+    if (r.remarks) {
+      remRow.classList.add('show');
+      remVal.textContent = r.remarks;
+    } else {
+      remRow.classList.remove('show');
+      remVal.textContent = '';
+    }
+  }
+
+  function updateAllPreviews() {
+    for (var i = 0; i < 4; i++) updateReceiptDOM(i);
+  }
+
+  function updateAmountPreview() {
+    var words = amountToWords($('amount').value);
+    $('amountWordsPreview').textContent = words || '';
+  }
+
+  function updateTabs() {
+    var tabs = document.querySelectorAll('#receiptTabs button');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('active', i === currentIdx);
+      var r = receipts[i];
+      var filled = !!(r.customerName || r.amount !== '');
+      tabs[i].classList.toggle('filled', filled);
+    }
+    $('receiptIndicator').textContent = 'Receipt ' + (currentIdx + 1) + ' of 4';
+    $('btnPrev').disabled = (currentIdx === 0);
+    $('btnNext').disabled = (currentIdx === 3);
+  }
+
+  function isComplete(r) {
+    return !!(r.date && r.customerName && r.mobile && r.address && r.amount !== '' && parseFloat(r.amount) >= 0);
+  }
+
+  function updateButtons() {
+    var allDone = receipts.every(isComplete);
+    $('btnDownload').disabled = !allDone;
+    $('btnPrint').disabled = !allDone;
+    if (allDone) {
+      $('statusMsg').textContent = 'All 4 receipts ready — you can Download or Print.';
+    } else {
+      var n = receipts.filter(isComplete).length;
+      $('statusMsg').textContent = n + ' of 4 receipts completed.';
+    }
+  }
+
+  function liveUpdate() {
+    saveCurrent();
+    updateReceiptDOM(currentIdx);
+    updateTabs();
+    updateButtons();
+  }
+
+  function goTo(idx) {
+    if (idx < 0 || idx > 3) return;
+    saveCurrent();
+    updateReceiptDOM(currentIdx);
+    currentIdx = idx;
+    loadForm(currentIdx);
+    updateTabs();
+    updateButtons();
+  }
+
+  function nav(dir) {
+    goTo(currentIdx + dir);
+  }
+
+  function printReceipts() {
+    saveCurrent();
+    if (!receipts.every(isComplete)) {
+      alert('Please complete all 4 receipts before printing.');
+      return;
+    }
+    updateAllPreviews();
+    window.print();
+  }
+
+  function downloadHTML() {
+    saveCurrent();
+    if (!receipts.every(isComplete)) {
+      alert('Please complete all 4 receipts before downloading.');
+      return;
+    }
+    updateAllPreviews();
+
+    var sheet = $('a4Sheet').cloneNode(true);
+    for (var i = 0; i < 4; i++) {
+      var src = $('receipt' + i);
+      var dst = sheet.querySelector('#receipt' + i);
+      if (!src || !dst) continue;
+      ['txn', 'utr', 'remarks'].forEach(function (opt) {
+        var s = src.querySelector('[data-opt="' + opt + '"]');
+        var d = dst.querySelector('[data-opt="' + opt + '"]');
+        if (s && d) {
+          if (s.classList.contains('show')) d.classList.add('show');
+          else d.classList.remove('show');
+        }
+      });
+    }
+
+    var html = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/>' +
+      '<title>Bujjamma Payment Receipts</title><style>' +
+      '@page{size:A4 portrait;margin:0}' +
+      '*{box-sizing:border-box;margin:0;padding:0}' +
+      'body{font-family:Segoe UI,Georgia,serif;background:#fff}' +
+      '.a4-sheet{width:210mm;height:297mm;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;padding:5mm;gap:0;margin:0 auto}' +
+      '.receipt{border:1.5px solid #6b1e3a;position:relative;overflow:hidden;background:#fff;display:flex;flex-direction:column;padding:4.5mm 5mm 3.5mm;margin:1.5mm;page-break-inside:avoid}' +
+      '.receipt-watermark{position:absolute;top:50%;left:50%;width:72%;height:72%;transform:translate(-50%,-50%) rotate(-28deg);background-image:url("https://raw.githubusercontent.com/p-venu/image_links/33ed5b348bb206b654389e97621e334a5b1c397e/water_mark.jpeg");background-size:contain;background-repeat:no-repeat;background-position:center;opacity:0.13;filter:blur(0.6px);pointer-events:none;z-index:0}' +
+      '.receipt-content{position:relative;z-index:1;display:flex;flex-direction:column;height:100%;font-size:8.5px}' +
+      '.r-header{text-align:center;border-bottom:1.2px solid #c9a227;padding-bottom:2.5mm;margin-bottom:2.2mm}' +
+      '.r-shop-name{font-size:11px;font-weight:800;color:#6b1e3a;letter-spacing:0.4px;line-height:1.25}' +
+      '.r-tagline{font-size:7px;color:#c9a227;letter-spacing:1.2px;font-weight:600;margin-top:1px}' +
+      '.r-title{font-size:9.5px;font-weight:700;color:#4a1228;letter-spacing:1.5px;margin-top:2.5mm;text-transform:uppercase}' +
+      '.r-body{flex:1}' +
+      '.r-row{display:flex;margin-bottom:1.4mm;align-items:baseline}' +
+      '.r-label{font-weight:600;color:#6b5b55;min-width:78px;flex-shrink:0;font-size:8px}' +
+      '.r-value{font-weight:600;color:#2c1810;word-break:break-word}' +
+      '.r-value.name{font-size:10px;color:#6b1e3a;font-weight:700}' +
+      '.r-amount-block{background:linear-gradient(90deg,#fdf0e8,#fff9f0);border:1px solid #c9a227;border-radius:3px;padding:2mm 2.5mm;margin:1.8mm 0 2mm;text-align:center}' +
+      '.r-amount-num{font-size:14px;font-weight:800;color:#6b1e3a;letter-spacing:0.5px}' +
+      '.r-amount-words{font-size:7.5px;color:#6b5b55;font-style:italic;margin-top:1px;line-height:1.3}' +
+      '.r-sig-area{margin-top:auto;padding-top:2mm;border-top:1px solid #e0d0c0}' +
+      '.r-sig-line{text-align:right;margin-bottom:1mm}' +
+      '.r-sig-space{display:inline-block;width:55mm;border-bottom:1px solid #2c1810;height:7mm;margin-bottom:1px}' +
+      '.r-sig-label{font-size:7px;color:#6b5b55;text-align:right}' +
+      '.r-auth{text-align:center;font-size:7.5px;font-weight:700;color:#6b1e3a;margin-top:1.5mm}' +
+      '.r-warning{text-align:center;font-size:6.5px;color:#8b0000;font-weight:600;margin-top:1.2mm}' +
+      '.r-thanks{text-align:center;font-size:7.5px;color:#c9a227;font-weight:600;margin-top:1mm;font-style:italic}' +
+      '.r-optional{display:none}' +
+      '.r-optional.show{display:flex}' +
+      '@media print{html,body{width:210mm;height:297mm;margin:0;padding:0}.a4-sheet{box-shadow:none}}' +
+      '</style></head><body>' + sheet.outerHTML +
+      '</body></html>';
+
+    var blob = new Blob([html], { type: 'text/html' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'Bujjamma_Payment_Receipts_' + new Date().toISOString().slice(0, 10) + '.html';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    $('statusMsg').textContent = 'HTML file downloaded successfully.';
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    setToday();
+    var today = $('date').value;
+    for (var i = 0; i < 4; i++) receipts[i].date = today;
+
+    $('btnPrev').addEventListener('click', function () { nav(-1); });
+    $('btnNext').addEventListener('click', function () { nav(1); });
+
+    document.querySelectorAll('#receiptTabs button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        goTo(parseInt(btn.getAttribute('data-idx'), 10));
+      });
+    });
+
+    $('btnPreview').addEventListener('click', function () {
+      saveCurrent();
+      updateAllPreviews();
+      updateTabs();
+      updateButtons();
+      $('statusMsg').textContent = 'Preview updated — all 4 receipts shown on the right.';
+    });
+    $('btnDownload').addEventListener('click', downloadHTML);
+    $('btnPrint').addEventListener('click', printReceipts);
+
+    var ids = ['date', 'customerName', 'mobile', 'address', 'amount', 'paymentMethod', 'txnId', 'utr', 'remarks'];
+    ids.forEach(function (id) {
+      var el = $(id);
+      el.addEventListener('input', function () {
+        if (id === 'amount') updateAmountPreview();
+        if (id === 'paymentMethod') toggleTxnFields();
+        liveUpdate();
+      });
+      el.addEventListener('change', function () {
+        if (id === 'paymentMethod') toggleTxnFields();
+        liveUpdate();
+      });
+    });
+
+    toggleTxnFields();
+    updateAllPreviews();
+    updateTabs();
+    updateButtons();
+  });
+})();
+</script>
+</body>
+</html>
